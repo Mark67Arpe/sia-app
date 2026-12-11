@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SIA">
+<meta name="theme-color" content="#070b16">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>SIA</title>
+<meta name="claude:search" content="Et personligt projektoverblik vist som en 3D-buste af en holografisk kvinde med Tron-glød i kanterne, som kan drejes frit 360 grader. Hvert lysende rørformet hårstrå er et projekt med en plasmagnist yderst; tryk for status og næste skridt. Minder om en sci-fi medusa eller et hologram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<style>
+/* VOICE sci-fi, roligt glødende, personligt kontrolpanel
+   IDEA et hologram af en medusa i glas; hvert hårstrå er en levende tråd med en plasmagnist
+   PICTURE WebGL: Marks 3D-buste (glb) med Tron-kantglød, 55 rør-strå sat fast på hovedet, plasmagnister med lyn, frit drejbar 360°
+   COLOUR natblå grund #070b16, cyan, lavendel og pink lys; tekst lys på mørk
+   TYPE Exo 2 til titel + Figtree til tekst
+   LAYOUT computer: scene fylder venstre, liste i højre kolonne; telefon: scene øverst, grupper og liste under */
+:root{color-scheme:dark;--bg:#070b16;--ink:#e8ecff;--mute:#98a2c8;--line:#1e2a48;--panel:#0d1428;--c0:#7fe8ff;--c1:#b79cff;--c2:#ff8fe3;--c3:#8fb2ff;--c4:#d68cff;--c5:#86f5d6;--c6:#ffc38f;--c7:#9fffa8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{display:grid}
+@media(min-width:960px){.app{grid-template-columns:minmax(0,1fr) 400px;height:100%}.side{height:100%;overflow:auto;border-left:1px solid var(--line)}.stage{height:100%!important}}
+.stage{position:relative;height:min(84svh,820px);min-height:460px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#18244a 0%,#0b1226 48%,#070b16 100%)}
+.stage::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(140,170,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(140,170,255,.05) 1px,transparent 1px);background-size:96px 96px;background-position:center;pointer-events:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;display:block}
+.loading[hidden]{display:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;pointer-events:none}
+.tag3d{position:absolute;left:0;top:0;z-index:2;pointer-events:none;font:600 15px Figtree,sans-serif;color:#fff;text-shadow:0 0 6px #070b16,0 0 2px #070b16;white-space:nowrap}
+.ctrl{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;z-index:2}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#yaw{flex:1;accent-color:#7fe8ff;height:44px}
+.btn.sm{min-height:40px;font-size:14px;padding:0 14px;background:rgba(13,20,40,.7);white-space:nowrap}
+.hud{position:absolute;left:0;top:0;padding:max(16px,env(safe-area-inset-top)) 18px 0 max(18px,env(safe-area-inset-left));pointer-events:none}
+h1{font:300 clamp(34px,5vw,52px)/1 "Exo 2",sans-serif;letter-spacing:.02em;margin:0;text-shadow:0 0 18px rgba(160,190,255,.6)}
+.sub{color:var(--mute);margin:6px 0 0;font-size:14px;max-width:26em}
+.counts{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:14px}
+.counts b{font-weight:600}
+.hint{position:absolute;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));text-align:center;color:var(--mute);font-size:13px;pointer-events:none;padding:0 16px}
+.side{background:var(--bg);padding:8px max(18px,env(safe-area-inset-right)) 28px max(18px,env(safe-area-inset-left))}
+h2{font:500 20px/1.2 "Exo 2",sans-serif;margin:16px 0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.lg{font:500 14px Figtree,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:99px;min-height:40px;padding:0 14px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.lg[aria-pressed=true]{border-color:currentColor;box-shadow:0 0 0 1px currentColor inset}
+.lg:focus-visible,.list button:focus-visible,.btn:focus-visible,.x:focus-visible{outline:2px solid var(--c0);outline-offset:2px}
+.dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor;background:currentColor;flex:none}
+.lg span.n{color:var(--mute)}
+#list{list-style:none;margin:0;padding:0}
+.grp{margin-bottom:4px}
+.gh{display:flex;align-items:center;gap:10px;font:500 18px/1.2 "Exo 2",sans-serif;margin:20px 0 4px}
+.gn{font:14px Figtree,sans-serif;color:var(--mute)}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer;min-height:54px}
+.list button:hover{background:rgba(140,170,255,.06)}
+.nm{font-weight:600}
+.nx{grid-column:1/3;color:var(--mute);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font-size:13px;padding:1px 9px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;align-self:center}
+.s-Aktiv{color:#8ff0ff}.s-Løbende{color:#b79cff}.s-Venter{color:#ffc38f}.s-Hvilende{color:#b9a9e8}.s-Pause{color:var(--mute)}.s-Arkiv-{color:#8a90a8}.chip.s-Arkiv-{border-style:dashed}.s-Ukendt{color:var(--mute)}.s-Afsluttet{color:#86f5d6}
+.note{font-size:14px;color:var(--mute);margin:12px 0 0}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:160px;font:14px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{font:600 15px Figtree,sans-serif;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--c0);background:var(--c0);color:#071020;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+#msg{font-size:14px;margin-top:6px;min-height:1.4em}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(13,20,40,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #2a3a66;border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(120,150,255,.18);padding:14px max(20px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));transform:translateY(105%);transition:transform .28s ease;max-width:620px;margin:0 auto;max-height:78svh;overflow:auto}
+.sheet.open{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:#2a3a66;margin:0 auto 10px}
+.sh-top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.sheet h3{font:500 26px/1.15 "Exo 2",sans-serif;margin:0}
+.x{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-size:26px;flex:none}
+.meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0 12px;font-size:15px;color:var(--mute)}
+.lab{font-size:14px;color:var(--mute);margin:14px 0 2px}
+.next{font-size:19px;line-height:1.4;margin:0}
+.sheet p{margin:0}
+/* ---- app shell ---- */
+.hud{right:96px}
+.counts{gap:6px}
+.fb{font:500 13px Figtree,sans-serif;background:rgba(13,20,40,.6);border:1px solid rgba(140,170,255,.25);border-radius:99px;min-height:32px;padding:0 11px;cursor:pointer;white-space:nowrap}
+.fb b{font-weight:700}
+.fb[aria-pressed=true]{border-color:currentColor;box-shadow:0 0 10px -2px currentColor,inset 0 0 0 1px currentColor}
+.locks{position:absolute;left:0;right:0;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 max(14px,env(safe-area-inset-left));scrollbar-width:none;z-index:2}
+.locks::-webkit-scrollbar{display:none}
+.locks .lg{flex:none;scroll-snap-align:start;background:rgba(13,20,40,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tabs{display:flex;background:rgba(9,14,30,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.tabs button{all:unset;box-sizing:border-box;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;font:500 12px Figtree,sans-serif;color:var(--mute);cursor:pointer}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=page]{color:#8ff0ff;text-shadow:0 0 10px rgba(127,232,255,.6)}
+.tabs button:focus-visible{outline:2px solid var(--c0);outline-offset:-4px;border-radius:10px}
+.phead{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+.phead h2{margin:14px 0 8px}
+#q{width:100%;font:16px Figtree,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;margin-bottom:6px}
+#q:focus{outline:2px solid var(--c0);outline-offset:1px}
+.nextl{list-style:none;margin:0;padding:0;counter-reset:n}
+.nextl button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:12px minmax(0,1fr);gap:4px 12px;width:100%;padding:13px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.nextl button:focus-visible{outline:2px solid var(--c0)}
+.nextl .dot{margin-top:7px}
+.nextl .nm{font-weight:600}
+.nextl .ns{grid-column:2;font-size:16px;line-height:1.4}
+.nextl .gp{grid-column:2;color:var(--mute);font-size:13px}
+.nextl .empty .ns{color:var(--mute);font-style:italic}
+.shnav{display:flex;gap:8px;justify-content:space-between;margin-top:18px}
+.shnav .btn{flex:1;min-height:44px}
+.empty-note{color:var(--mute);padding:16px 4px}
+@media(min-width:960px){
+  .app{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);height:100%}
+  .stage{grid-row:1/3;grid-column:1}
+  .tabs{grid-column:2;grid-row:1;background:var(--bg)}
+  .tabs [data-t=head]{display:none}
+  .side{grid-column:2;grid-row:2}
+  .locks{bottom:40px;flex-wrap:wrap;overflow:visible;padding-right:24px}
+}
+@media(max-width:959px){
+  html,body{height:100%;overflow:hidden}
+  .app{position:fixed;inset:0;display:block}
+  .stage{position:absolute;inset:0;height:auto!important;min-height:0}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:4;padding-bottom:env(safe-area-inset-bottom)}
+  .locks{bottom:calc(66px + env(safe-area-inset-bottom) + 28px)}
+  .hint{bottom:calc(66px + env(safe-area-inset-bottom) + 6px)}
+  .side{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));top:22svh;z-index:3;border-radius:22px 22px 0 0;border:1px solid #23325a;border-bottom:0;background:rgba(9,14,30,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);overflow:auto;overscroll-behavior:contain;transform:translateY(110%);transition:transform .3s ease;box-shadow:0 -14px 40px rgba(80,120,255,.15)}
+  .app[data-tab=list] .side,.app[data-tab=next] .side,.app[data-tab=data] .side{transform:none}
+  .app:not([data-tab=head]) .locks,.app:not([data-tab=head]) .hint{opacity:0;pointer-events:none}
+  .sheet{z-index:6}
+  .ctrl .btn{min-height:36px;padding:0 12px}
+}
+@media(prefers-reduced-motion:reduce){.side,.sheet{transition:none}}
+@media(min-width:960px){.side{height:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage" id="stage">
+    <div id="loading" class="loading">Henter 3D-model …</div><div id="label" class="tag3d" hidden></div>
+    <header class="hud">
+      <h1>SIA</h1>
+      <div class="counts" id="counts" role="group" aria-label="Filtrér efter status"></div>
+    </header>
+    <div class="ctrl"><button class="btn ghost sm" id="spin" type="button">Stop rotation</button></div>
+    <div class="locks" id="legend" role="group" aria-label="Lokker"></div>
+    <div class="hint" id="hint">Træk for at dreje hende · tryk på en gnist</div>
+  </section>
+  <aside class="side" id="side">
+    <div class="pane" id="p-list">
+      <div class="phead"><h2>Tråde</h2><span class="gn" id="listcount"></span></div>
+      <input id="q" type="search" placeholder="Søg i tråde" autocomplete="off" aria-label="Søg i tråde">
+      <ul id="list"></ul>
+    </div>
+    <div class="pane" id="p-next" hidden>
+      <div class="phead"><h2>Næste skridt</h2><span class="gn" id="nextcount"></span></div>
+      <ol id="nextlist" class="nextl"></ol>
+    </div>
+    <div class="pane" id="p-data" hidden>
+      <div class="phead"><h2>Data</h2></div>
+      <p class="note" id="srcnote"></p>
+      <p class="note">Indsæt hele indholdet af SIA.md fra din Second Brain-mappe, eller JSON i samme form som den indbyggede datablok. Gemmes kun i denne browser. Du kan også bede Claude om at opdatere appen fra SIA.md.</p>
+      <textarea id="ta" spellcheck="false" aria-label="SIA.md eller JSON"></textarea>
+      <div class="btns">
+        <button class="btn" id="save" type="button">Vis mine tråde</button>
+        <button class="btn ghost" id="reset" type="button">Tilbage til indbyggede data</button>
+        <button class="btn ghost" id="copy" type="button">Kopiér JSON</button>
+      </div>
+      <div id="msg" role="status"></div>
+    </div>
+  </aside>
+  <nav class="tabs" id="tabs" aria-label="Visninger">
+    <button type="button" data-t="head" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="5"/><path d="M5 21c1-4 4-6 7-6s6 2 7 6M8 6c-2-3-4-3-5-2M16 6c2-3 4-3 5-2M12 5V2"/></svg>Hoved</button>
+    <button type="button" data-t="list"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Tråde</button>
+    <button type="button" data-t="next"><svg viewBox="0 0 24 24"><path d="M4 12h13M12 6l6 6-6 6"/></svg>Næste skridt</button>
+    <button type="button" data-t="data"><svg viewBox="0 0 24 24"><path d="M4 7c0-2 16-2 16 0v10c0 2-16 2-16 0zM4 7c0 2 16 2 16 0M4 12c0 2 16 2 16 0"/></svg>Data</button>
+  </nav>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sh-name">
+  <div class="grab"></div>
+  <div class="sh-top"><h3 id="sh-name"></h3><button class="x" id="close" type="button" aria-label="Luk">×</button></div>
+  <div class="meta" id="sh-meta"></div>
+  <p class="lab">Næste skridt</p>
+  <p class="next" id="sh-next"></p>
+  <div id="sh-extra"></div>
+  <div class="shnav">
+    <button class="btn ghost sm" id="prev" type="button" aria-label="Forrige tråd">‹ Forrige</button>
+    <button class="btn ghost sm" id="look" type="button">Vis på hovedet</button>
+    <button class="btn ghost sm" id="nxt" type="button" aria-label="Næste tråd">Næste ›</button>
+  </div>
+</div>
+<!-- Datakilde: genereres fra SIA.md med build.py (eller brug "Opdatér data" i appen). -->
+<script type="application/json" id="sia-data">
+{
+ "kilde": "Fra SIA.md. Marks Claude-projekter pr. 2026-12-11. Dubletter er slået sammen. Status er sat ud fra seneste aktivitet i Claude og skal bekræftes af Mark.",
+ "grupper": [
+  {
+   "navn": "CIU og arbejde",
+   "kort": "CIU og arbejde"
+  },
+  {
+   "navn": "Chatbots og AI-værktøjer",
+   "kort": "Chatbots og AI"
+  },
+  {
+   "navn": "Eksterne kunder og skoler",
+   "kort": "Kunder og skoler"
+  },
+  {
+   "navn": "Karriere og penge",
+   "kort": "Karriere og penge"
+  },
+  {
+   "navn": "Privat",
+   "kort": "Privat"
+  },
+  {
+   "navn": "Uklare",
+   "kort": "Uklare"
+  }
+ ],
+ "projekter": [
+  {
+   "navn": "Arbejdsopgaver i CIU",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Huskeliste til jul: Train the Trainer-dato (feb/mar) til Søren, Region Midt + læseguides (14/12), test af Miiras eksterne del, billedbot og logo til Kenneth, beskrivelse af fremtidens mandagsmøder, 50 %-skema",
+   "naeste": "Region Midt og læseguides 14/12; send Train the Trainer-dato til Søren",
+   "opdateret": "24. nov."
+  },
+  {
+   "navn": "Tools i CIU",
+   "gruppe": "CIU og arbejde",
+   "status": "Hvilende",
+   "opdateret": "30. sep."
+  },
+  {
+   "navn": "Netværk CIU",
+   "gruppe": "CIU og arbejde",
+   "status": "Hvilende",
+   "note": "Netværksmøder: nyt format for konsulent- og undervisernetværk. Samlet fra \"Netværk CIU\" og \"Netværksmøder\".",
+   "naeste": "Hænger sammen med \"fremtidens mandagsmøder\" i Arbejdsopgaver i CIU",
+   "opdateret": "2. nov."
+  },
+  {
+   "navn": "Vibe koding",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Model for vibekoding i undervisning og kursusforslaget \"Fra vibekoding til værksted\" til EVU's faglærerworkshop for elektrikerundervisere (Odense, 9.–10. juni 2027)",
+   "naeste": "Send uformel mail til chefen om idéen; svar til EVU senest 1. feb. 2027",
+   "opdateret": "11. dec."
+  },
+  {
+   "navn": "Basal Kørekort",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Basisviden om AI-kørekortet (5 filer)",
+   "naeste": "Bruges som kilde for de andre kørekort-projekter",
+   "opdateret": "8. dec."
+  },
+  {
+   "navn": "Kørekort Hotel",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Supervision af AI-kørekortet med Lonnie: manuskript, videobaggrunde, MP3-replikker, Netlify/DPO",
+   "naeste": "Afklar status med Lonnie",
+   "opdateret": "20. nov."
+  },
+  {
+   "navn": "CO2 aftryk i kørekortet",
+   "gruppe": "CIU og arbejde",
+   "status": "Hvilende",
+   "opdateret": "2. nov."
+  },
+  {
+   "navn": "OEB Berlin",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "OEB 2026-turen: iPhone-app til turen og opsamling på udbyttet",
+   "naeste": "Fremlæg pointer (\"ingen har skiftet låsen ud\"); arkivér bagefter",
+   "opdateret": "10. dec."
+  },
+  {
+   "navn": "DDE-2026",
+   "gruppe": "CIU og arbejde",
+   "status": "Hvilende",
+   "opdateret": "24. sep."
+  },
+  {
+   "navn": "SEGES Landbrugsskoler",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Materiale til landbrugsskolerne, senest HTML-redesign for SEGES",
+   "naeste": "Aftal næste leverance",
+   "opdateret": "18. nov."
+  },
+  {
+   "navn": "AI til grøn omstilling på Djursland",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Workshopforløb om AI og grøn omstilling (LF-kursusdage), AI-assistent til overblik og UC-materiale",
+   "naeste": "Færdiggør program til workshop 4",
+   "opdateret": "8. dec."
+  },
+  {
+   "navn": "HEG GREEN",
+   "gruppe": "CIU og arbejde",
+   "status": "Hvilende",
+   "opdateret": "1. sep."
+  },
+  {
+   "navn": "EDUFIT",
+   "gruppe": "CIU og arbejde",
+   "status": "Hvilende",
+   "opdateret": "15. sep."
+  },
+  {
+   "navn": "Naturfagsundervisere",
+   "gruppe": "CIU og arbejde",
+   "status": "Hvilende",
+   "opdateret": "17. sep."
+  },
+  {
+   "navn": "Dysleksi",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Ukendt. Projektet kunne ikke åbnes",
+   "naeste": "Tjek selv projektet i Claude",
+   "opdateret": "13. nov."
+  },
+  {
+   "navn": "Fotosyntese",
+   "gruppe": "CIU og arbejde",
+   "status": "Aktiv",
+   "note": "Demo på Dokk1 for ordblinde (\"Grønne korn\")",
+   "opdateret": "13. nov."
+  },
+  {
+   "navn": "Miira chatbot",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Hvilende",
+   "note": "Claude-projektet hedder \"Mirra chatbot\".",
+   "opdateret": "4. nov."
+  },
+  {
+   "navn": "BetonBot",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Hvilende",
+   "opdateret": "6. nov."
+  },
+  {
+   "navn": "Maskineførebot",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Hvilende",
+   "opdateret": "9. nov."
+  },
+  {
+   "navn": "Chatbot læseguide",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Hvilende",
+   "opdateret": "2. nov."
+  },
+  {
+   "navn": "AnneMette Lundstrøm Chatbot",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Arkiv?",
+   "opdateret": "20. maj"
+  },
+  {
+   "navn": "Stillads polsk oversætter",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Hvilende",
+   "opdateret": "10. nov."
+  },
+  {
+   "navn": "Nyhedsagent",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Hvilende",
+   "note": "Daglig opgave om ny dansk forskning.",
+   "naeste": "Kører den stadig?",
+   "opdateret": "11. sep."
+  },
+  {
+   "navn": "OpenRouter",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Aktiv",
+   "note": "Komme i gang med openrouter.ai som billigere alternativ til fx Magnific til billeder og tekst",
+   "naeste": "Opret konto, sæt forbrugsloft, sammenlign billedmodeller",
+   "opdateret": "11. dec."
+  },
+  {
+   "navn": "Prompts",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Hvilende",
+   "opdateret": "4. aug."
+  },
+  {
+   "navn": "Image generater",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "jan.–jun."
+  },
+  {
+   "navn": "AI forfatter",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "jan.–jun."
+  },
+  {
+   "navn": "Tegninger",
+   "gruppe": "Chatbots og AI-værktøjer",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "jan.–jun."
+  },
+  {
+   "navn": "URS",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Aktiv",
+   "note": "Workshop \"AI som kollega / AI i sekretariatet\" for URS (Udviklingsråd Sønderjylland) 9. dec.: øvelsesark, onepager-værksted, URS-ordbog",
+   "naeste": "Opfølgning til URS; arkivér eller genbrug materialet",
+   "opdateret": "9. dec."
+  },
+  {
+   "navn": "Svendborg Erhvervsgymnasium",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Arkiv?",
+   "note": "Samlet fra to Claude-projekter med samme navn.",
+   "opdateret": "30. jul."
+  },
+  {
+   "navn": "Nyborg-gym",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "mar.–apr."
+  },
+  {
+   "navn": "AOF",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "mar.–apr."
+  },
+  {
+   "navn": "VUC",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "mar.–apr."
+  },
+  {
+   "navn": "SRP",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "mar.–apr."
+  },
+  {
+   "navn": "Vagtlærer",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Arkiv?",
+   "opdateret": "29. jul."
+  },
+  {
+   "navn": "Nimo Compani",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Arkiv?",
+   "naeste": "Arkivér?",
+   "opdateret": "mar.–apr."
+  },
+  {
+   "navn": "DAnsk",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Hvilende",
+   "opdateret": "30. okt."
+  },
+  {
+   "navn": "Danish Diabetes",
+   "gruppe": "Eksterne kunder og skoler",
+   "status": "Hvilende",
+   "opdateret": "16. sep."
+  },
+  {
+   "navn": "Jobafklaring",
+   "gruppe": "Karriere og penge",
+   "status": "Aktiv",
+   "note": "Sparring om jobretning (fortsætter \"Job Nyt\")",
+   "naeste": "Flyt \"Orientering mod nye jobs\" hertil?",
+   "opdateret": "8. dec."
+  },
+  {
+   "navn": "Investeringer",
+   "gruppe": "Karriere og penge",
+   "status": "Hvilende",
+   "note": "Aktieanalytiker, langsigtede investeringer.",
+   "opdateret": "31. okt."
+  },
+  {
+   "navn": "Advokaten",
+   "gruppe": "Karriere og penge",
+   "status": "Aktiv",
+   "note": "Privat sag",
+   "naeste": "Se projektet i Claude",
+   "opdateret": "11. dec."
+  },
+  {
+   "navn": "Sverige MTB",
+   "gruppe": "Privat",
+   "status": "Hvilende",
+   "note": "MTB-tur til Isaberg 16.–19. september, 12–16 mand. Samlet fra \"Isaberg\" og \"Sverige MTB\".",
+   "naeste": "Turen er overstået: arkivér?",
+   "opdateret": "10. nov."
+  },
+  {
+   "navn": "Gravel DIY",
+   "gruppe": "Privat",
+   "status": "Hvilende",
+   "opdateret": "aug."
+  },
+  {
+   "navn": "Radiatorskjuler",
+   "gruppe": "Privat",
+   "status": "Hvilende",
+   "opdateret": "1. nov."
+  },
+  {
+   "navn": "Studenterfest",
+   "gruppe": "Privat",
+   "status": "Arkiv?",
+   "opdateret": "apr.–maj"
+  },
+  {
+   "navn": "JUlequiz",
+   "gruppe": "Privat",
+   "status": "Aktiv",
+   "note": "Julefest: quiz, karakterer, marionetvideo, teaserbillede",
+   "naeste": "Arkivér",
+   "opdateret": "16. nov."
+  },
+  {
+   "navn": "Underholdning LOL",
+   "gruppe": "Privat",
+   "status": "Arkiv?",
+   "opdateret": "apr.–maj"
+  },
+  {
+   "navn": "TV Hack",
+   "gruppe": "Privat",
+   "status": "Hvilende",
+   "note": "Gøre Android TV hurtigere.",
+   "opdateret": "29. okt."
+  },
+  {
+   "navn": "Førstehjælp",
+   "gruppe": "Privat",
+   "status": "Hvilende",
+   "opdateret": "aug."
+  },
+  {
+   "navn": "El projekt",
+   "gruppe": "Privat",
+   "status": "Hvilende",
+   "note": "Små aktivitetsøvelser til undervisning.",
+   "opdateret": "aug."
+  },
+  {
+   "navn": "Freja Leukæmi",
+   "gruppe": "Privat",
+   "status": "Arkiv?",
+   "opdateret": "jun. 2025"
+  },
+  {
+   "navn": "DISC Profl",
+   "gruppe": "Privat",
+   "status": "Arkiv?",
+   "opdateret": "apr.–maj"
+  },
+  {
+   "navn": "Grubleren",
+   "gruppe": "Uklare",
+   "status": "Arkiv?",
+   "note": "Har en ShipSpec-instruktion. Formål uklart.",
+   "naeste": "Arkivér?",
+   "opdateret": "12. jan."
+  },
+  {
+   "navn": "test",
+   "gruppe": "Uklare",
+   "status": "Arkiv?",
+   "note": "Tomt testprojekt.",
+   "naeste": "Arkivér?",
+   "opdateret": "2. sep."
+  },
+  {
+   "navn": "Simpel Second Brain",
+   "gruppe": "Uklare",
+   "status": "Aktiv",
+   "note": "Selve SIA. Findes både som classic- og cowork-projekt.",
+   "opdateret": "11. dec."
+  }
+ ]
+}
+</script>
+<script>
+{
+const KEY='sia-data-v2';
+const ORDER=['Aktiv','Løbende','Venter','Hvilende','Pause','Arkiv?','Ukendt','Afsluttet'];
+const COLS=['#7fe8ff','#b79cff','#ff8fe3','#8fb2ff','#d68cff','#86f5d6','#ffc38f','#9fffa8'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const cls=s=>'s-'+String(s||'').replace(/[^\wæøåÆØÅ]/g,'-');
+const base=JSON.parse($('sia-data').textContent||'{}');
+let data=base,custom=false;
+try{const s=localStorage.getItem(KEY);if(s){data=JSON.parse(s);custom=true}}catch(e){}
+function clean(s){return String(s||'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_`]/g,'').trim()}
+function normStatus(s){const t=clean(s).toLowerCase();return ORDER.find(o=>t.startsWith(o.toLowerCase()))||(t?clean(s):'Ukendt')}
+function parseMd(txt){
+  const out=[];let sec='',hdr=null;
+  for(const raw of txt.split(/\r?\n/)){
+    const l=raw.trim();
+    if(/^##\s/.test(l)){sec=l.replace(/^##\s+/,'');hdr=null;continue}
+    if(!sec)continue;
+    if(l.startsWith('|')){
+      const c=l.replace(/^\||\|$/g,'').split('|').map(clean);
+      if(!c[0]||/^[-:\s]+$/.test(c[0]))continue;
+      if(c[0].toLowerCase()==='projekt'){hdr=c.map(x=>x.toLowerCase());continue}
+      if(c[0].startsWith('(')||!hdr)continue;
+      const r={};hdr.forEach((h,i)=>r[h]=c[i]||'');
+      const d={navn:c[0],gruppe:sec};
+      if(hdr.includes('afsluttet')){d.status='Afsluttet';d.opdateret=r.afsluttet;d.note=r.resultat}
+      else{d.status=r.status||(/venter/i.test(sec)?'Venter':'Ukendt');d.note=r.om||r.hvorfor||'';d.rolle=r.rolle||'';d.naeste=r['næste skridt']||'';d.opdateret=r.opdateret||r['senest aktiv']||''}
+      out.push(d);
+    }else if(/^løbende/i.test(sec)&&/^[-*]\s+/.test(l)){
+      const t=clean(l.replace(/^[-*]\s+/,''));if(t&&!t.startsWith('('))out.push({navn:t,gruppe:sec,status:'Løbende'});
+    }
+  }
+  return {kilde:'Indlæst fra SIA.md',projekter:out};
+}
+
+function groups(){
+  const ps=(data.projekter||[]).filter(p=>p&&p.navn),gs=[];
+  const rk=p=>{const i=ORDER.indexOf(p.status);return i<0?9:i};
+  for(const p of ps.slice().sort((a,b)=>rk(a)-rk(b))){const g=p.gruppe||'Uden gruppe';let G=gs.find(x=>x.navn===g);if(!G){const m=(data.grupper||[]).find(x=>x.navn===g);G={navn:g,kort:m?.kort||g,ps:[]};gs.push(G)}G.ps.push(p)}
+  const o=(data.grupper||[]).map(x=>x.navn);gs.sort((a,b)=>(o.indexOf(a.navn)+1||99)-(o.indexOf(b.navn)+1||99));
+  return gs;
+}
+
+/* ---------- 3D scene ---------- */
+const stage=$('stage'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let flat=[],GS=[],strands=[],sel=-1,hov=-1,focusG=-1,auto=!reduce;
+const HEAD=new THREE.Vector3(0,.445,0);
+function rnd(seed){let s=seed%2147483647||1;return()=>(s=s*16807%2147483647)/2147483647}
+
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.outputEncoding=THREE.sRGBEncoding;
+stage.prepend(renderer.domElement);renderer.domElement.id='cv';renderer.domElement.setAttribute('aria-label','3D-medusa der kan drejes; hvert hårstrå er et projekt');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(32,1,.01,20);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.target.set(0,.43,0);camera.position.set(0,.5,1.6);controls.enableDamping=true;controls.dampingFactor=.08;controls.enablePan=false;
+controls.minPolarAngle=Math.PI*.22;controls.maxPolarAngle=Math.PI*.58;controls.autoRotate=auto;controls.autoRotateSpeed=1.6;
+controls.addEventListener('start',()=>{controls.autoRotate=false});
+controls.addEventListener('end',()=>{clearTimeout(controls._t);controls._t=setTimeout(()=>{controls.autoRotate=auto&&sel<0},5000)});
+scene.add(new THREE.AmbientLight(0x8899ff,.25));
+const kl=new THREE.DirectionalLight(0xbfe6ff,.9);kl.position.set(.6,1,1.2);kl.intensity=.45;scene.add(kl);
+const rl=new THREE.DirectionalLight(0xc08cff,.7);rl.position.set(-1,.4,-1);rl.intensity=.5;scene.add(rl);
+
+let composer=null,bloom=null;
+try{composer=new THREE.EffectComposer(renderer);composer.addPass(new THREE.RenderPass(scene,camera));
+  bloom=new THREE.UnrealBloomPass(new THREE.Vector2(512,512),.7,.45,.55);composer.addPass(bloom);composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader))}catch(e){composer=null}
+renderer.setClearColor(composer?new THREE.Color(0x070b16).convertSRGBToLinear():new THREE.Color(0x070b16),1);
+
+/* Tron rim shader for the bust */
+const rimMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.FrontSide,
+  uniforms:{c1:{value:new THREE.Color(0x3fe0ff)},c2:{value:new THREE.Color(0xb07bff)}},
+  vertexShader:'varying vec3 n;varying vec3 v;varying float h;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-mv.xyz);h=position.y;gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'uniform vec3 c1;uniform vec3 c2;varying vec3 n;varying vec3 v;varying float h;void main(){float r=1.-abs(dot(normalize(n),v));float e=pow(r,2.4);vec3 c=mix(c2,c1,smoothstep(.2,.6,h));gl_FragColor=vec4(c*e*2.2+vec3(1.)*pow(r,7.)*1.2,e);}'});
+
+/* spark texture */
+function sparkTex(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const r=g.createRadialGradient(64,64,0,64,64,64);
+  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.14,'rgba(255,200,250,1)');r.addColorStop(.35,'rgba(220,120,255,.55)');r.addColorStop(1,'rgba(120,80,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
+const STEX=sparkTex();
+
+let rootsPool=null;const hairGroup=new THREE.Group();scene.add(hairGroup);
+const boltGeo=new THREE.BufferGeometry(),MAXB=6000;boltGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAXB*3),3));
+const bolts=new THREE.LineSegments(boltGeo,new THREE.LineBasicMaterial({color:0xd8b4ff,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false}));
+bolts.frustumCulled=false;scene.add(bolts);
+
+const NP=30,RS=7;
+const tubeMat=col=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+  uniforms:{col:{value:new THREE.Color(col)},k:{value:1}},
+  vertexShader:'varying vec3 n;varying vec3 v;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'uniform vec3 col;uniform float k;varying vec3 n;varying vec3 v;void main(){float r=1.-abs(dot(normalize(n),v));vec3 c=col*(.16+pow(r,1.6)*.9)+vec3(1.)*pow(r,5.)*.45;gl_FragColor=vec4(c*k,1.);}'});
+
+function makeTube(){
+  const g=new THREE.BufferGeometry(),pos=new Float32Array(NP*RS*3),nor=new Float32Array(NP*RS*3),idx=[];
+  for(let i=0;i<NP-1;i++)for(let j=0;j<RS;j++){const a=i*RS+j,b=i*RS+(j+1)%RS,c=(i+1)*RS+j,d=(i+1)*RS+(j+1)%RS;idx.push(a,c,b,b,c,d)}
+  g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));return g;
+}
+
+function pickRoots(mesh){
+  const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,out=[];
+  const v=new THREE.Vector3();
+  for(let i=0;i<p.count;i+=3){v.fromBufferAttribute(p,i);
+    if(v.y<.36)continue;
+    const front=v.z>.03&&v.y<.565;if(front)continue;
+    out.push({p:v.clone(),n:new THREE.Vector3().fromBufferAttribute(n,i).normalize()});}
+  return out;
+}
+function nearestRoot(az,el){
+  const d=new THREE.Vector3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));
+  let best=null,bd=-2;const t=new THREE.Vector3();
+  for(const r of rootsPool){t.copy(r.p).sub(HEAD).normalize();const s=t.dot(d);if(s>bd){bd=s;best=r}}
+  return best;
+}
+
+function layout(){
+  GS=groups();flat=[];GS.forEach(g=>g.ps.forEach(p=>flat.push(p)));renderUI();
+  if(!rootsPool)return;
+  for(const s of strands){hairGroup.remove(s.mesh,s.spark,s.hit);s.mesh.geometry.dispose()}
+  strands=[];
+  const R=rnd(29),n=Math.max(flat.length,1);let k=0;
+  // even spread over the scalp: Fibonacci points on the head cap, face kept clear
+  const okP=(az,el)=>el>-6*Math.PI/180&&!(Math.abs(az)<62*Math.PI/180&&el<48*Math.PI/180);
+  let spots=[];
+  for(let M=n;M<n*8&&spots.length<n;M++){spots=[];
+    for(let i=0;i<M;i++){const y=1-(i+.5)/M*2,el=Math.asin(y),az=((i*2.399963)%(2*Math.PI))-Math.PI;if(okP(az,el))spots.push({az,el})}}
+  spots=spots.slice(0,n);
+  // order: crown first, then by angle, so each lock is one connected patch
+  spots.sort((a,b)=>{const ka=(a.az+Math.PI+Math.PI*1.0)%(2*Math.PI),kb=(b.az+Math.PI+Math.PI*1.0)%(2*Math.PI);return ka-kb});
+  let si=0;
+  GS.forEach((g,gi)=>{
+    const m=g.ps.length;
+    g.ps.forEach((p,j)=>{
+      const sp=spots[si++]||{az:R()*6.28-3.14,el:.8};
+      const r=nearestRoot(sp.az+(R()-.5)*.04,sp.el+(R()-.5)*.04);
+      const out=r.p.clone().sub(HEAD).normalize().multiplyScalar(.6).add(r.n.clone().multiplyScalar(.4)).add(new THREE.Vector3(0,.06,0)).normalize();
+      const st=p.status,lvl=st==='Aktiv'||st==='Løbende'?1:st==='Hvilende'||st==='Venter'?.55:.3;
+      const col=COLS[gi%8];
+      const mesh=new THREE.Mesh(makeTube(),tubeMat(col));mesh.frustumCulled=false;
+      const spark=new THREE.Sprite(new THREE.SpriteMaterial({map:STEX,color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+      const hit=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hit.userData.i=k;
+      hairGroup.add(mesh,spark,hit);
+      let a=new THREE.Vector3().crossVectors(out,new THREE.Vector3(0,1,0));if(a.lengthSq()<1e-4)a.set(1,0,0);a.normalize();
+      const b=new THREE.Vector3().crossVectors(out,a).normalize();
+      strands.push({i:k++,g:gi,p,root:r.p.clone().addScaledVector(r.n,-.004),out,a,b,L:(j%2?.27:.2)+R()*.07,amp:.022+R()*.02,kk:3+R()*3,sp:(st==='Aktiv'?1.3:.8)+R()*.6,ph:R()*99,ph2:R()*99,
+        lvl,col,rad:lvl>=1?.017:lvl>.5?.0136:.01,mesh,spark,hit,pts:[],tip:new THREE.Vector3(),bt:0,bseg:[]});
+    });
+  });
+}
+
+const tmp=new THREE.Vector3(),T=new THREE.Vector3(),N1=new THREE.Vector3(),B1=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+function updateStrand(s,t,any){
+  const pts=s.pts;pts.length=NP;
+  const sw=.1*Math.sin(t*.33+s.ph2),L=s.L*(1+.05*Math.sin(t*.45+s.ph));
+  for(let i=0;i<NP;i++){const u=i/(NP-1);
+    const w1=s.amp*Math.pow(u,.8)*Math.sin(u*s.kk*Math.PI+t*s.sp+s.ph),w2=s.amp*.8*u*Math.cos(u*s.kk*2.2-t*s.sp*.8+s.ph2);
+    const P=pts[i]||(pts[i]=new THREE.Vector3());
+    P.copy(s.root).addScaledVector(s.out,L*u).addScaledVector(s.a,w1+sw*L*u*.4).addScaledVector(s.b,w2).addScaledVector(UP,-.05*u*u);
+  }
+  const pos=s.mesh.geometry.attributes.position.array,nor=s.mesh.geometry.attributes.normal.array;
+  for(let i=0;i<NP;i++){
+    const P=pts[i];T.copy(pts[Math.min(i+1,NP-1)]).sub(pts[Math.max(i-1,0)]).normalize();
+    N1.crossVectors(T,s.a);if(N1.lengthSq()<1e-6)N1.crossVectors(T,UP);N1.normalize();B1.crossVectors(T,N1).normalize();
+    const u=i/(NP-1),rad=s.rad*(1-.35*u)*(i===0?.6:1);
+    for(let j=0;j<RS;j++){const an=j/RS*Math.PI*2,c=Math.cos(an),sn=Math.sin(an),o=(i*RS+j)*3;
+      const nx=N1.x*c+B1.x*sn,ny=N1.y*c+B1.y*sn,nz=N1.z*c+B1.z*sn;
+      pos[o]=P.x+nx*rad;pos[o+1]=P.y+ny*rad;pos[o+2]=P.z+nz*rad;nor[o]=nx;nor[o+1]=ny;nor[o+2]=nz}
+  }
+  s.mesh.geometry.attributes.position.needsUpdate=true;s.mesh.geometry.attributes.normal.needsUpdate=true;
+  s.tip.copy(pts[NP-1]);s.hit.position.copy(s.tip);
+  const on=sel===s.i||hov===s.i||(sel<0&&anyF()&&matchF(s.p,s.g));
+  const k=s.lvl*(any&&!on?.18:1)*(on?1.5:1);
+  s.mesh.material.uniforms.k.value=k;
+  const fl=.85+.15*Math.sin(t*7+s.ph)+.1*Math.random();
+  const sc=(s.lvl>=1?.06:s.lvl>.5?.034:.02)*fl*(on?1.5:1);
+  s.spark.position.copy(s.tip);s.spark.scale.set(sc,sc,1);s.spark.material.opacity=Math.min(1,k*1.1);
+  s.on=on;s.k=k;
+}
+function makeBolts(s,ms){
+  if(!(s.lvl>=1||s.on)){s.bseg=[];return}
+  if(ms-s.bt<80+Math.random()*120&&s.bseg.length)return;
+  s.bt=ms;s.bseg=[];const dir=tmp.copy(s.pts[NP-1]).sub(s.pts[NP-4]).normalize().clone();
+  const nb=2+Math.floor(Math.random()*3);
+  for(let b=0;b<nb;b++){
+    let p=s.tip.clone();const d=dir.clone().add(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(1.6)).normalize();
+    const len=.035+Math.random()*.03;
+    for(let i=0;i<5;i++){const q=p.clone().addScaledVector(d,len/5).add(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(.012));s.bseg.push(p,q);
+      if(Math.random()<.3){const r=q.clone().add(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(.02));s.bseg.push(q,r)}p=q}
+  }
+}
+
+let W=0,H=0;
+function resize(){
+  const r=stage.getBoundingClientRect();W=r.width;H=r.height;
+  const pr=Math.min(window.devicePixelRatio||1,W<700?2:1.6);renderer.setPixelRatio(pr);renderer.setSize(W,H,false);
+  if(composer){composer.setPixelRatio(pr);composer.setSize(W,H)}
+  camera.aspect=W/H;
+  const halfH=.56,halfW=.41,tn=Math.tan(camera.fov*Math.PI/360);
+  const dist=Math.max(halfH/tn,halfW/(tn*camera.aspect))*1.05;
+  const dir=camera.position.clone().sub(controls.target);if(dir.lengthSq()<1e-6)dir.set(0,.05,1);
+  camera.position.copy(controls.target).addScaledVector(dir.normalize(),dist);
+  controls.minDistance=dist*.45;controls.maxDistance=dist*1.6;
+  camera.updateProjectionMatrix();
+}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+
+const label=$('label');let fly=null;
+function flyTo(i){const s=strands[i];if(!s)return;const v=s.tip.clone().sub(controls.target);fly=Math.atan2(v.x,v.z);controls.autoRotate=false}
+function loop(ms){
+  const t=reduce?20:ms/1000,any=sel>=0||anyF();
+  if(fly!==null){const off=camera.position.clone().sub(controls.target),sp=new THREE.Spherical().setFromVector3(off);let d=fly-sp.theta;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<.01)fly=null;else{sp.theta+=d*.12;camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sp))}}
+  controls.update();
+  let bi=0;const arr=boltGeo.attributes.position.array;
+  for(const s of strands){updateStrand(s,t,any);if(!reduce)makeBolts(s,ms);
+    for(const q of s.bseg){if(bi>=MAXB)break;arr[bi*3]=q.x;arr[bi*3+1]=q.y;arr[bi*3+2]=q.z;bi++}}
+  boltGeo.setDrawRange(0,bi);boltGeo.attributes.position.needsUpdate=true;
+  const li=hov>=0?hov:sel;
+  if(li>=0&&strands[li]){const v=strands[li].tip.clone().project(camera);
+    label.textContent=strands[li].p.navn;label.hidden=false;
+    let x=(v.x*.5+.5)*W+14,y=(-v.y*.5+.5)*H-14;const lw=label.offsetWidth;if(x+lw>W-8)x-=lw+28;x=Math.max(8,Math.min(W-lw-8,x));
+    label.style.transform=`translate(${Math.round(x)}px,${Math.round(Math.max(60,y))}px)`}else label.hidden=true;
+  composer?composer.render():renderer.render(scene,camera);
+  if(!document.hidden)requestAnimationFrame(loop);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestAnimationFrame(loop)});
+
+/* picking */
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();
+function pick(e){
+  const r=renderer.domElement.getBoundingClientRect();
+  // screen-space nearest tip first
+  let best=-1,bd=1e9;
+  for(const s of strands){const v=s.tip.clone().project(camera);const x=(v.x*.5+.5)*r.width,y=(-v.y*.5+.5)*r.height;const d=Math.hypot(x-(e.clientX-r.left),y-(e.clientY-r.top));if(d<bd){bd=d;best=s.i}}
+  if(bd<28)return best;
+  mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,camera);
+  const h=ray.intersectObjects(strands.map(s=>s.mesh),false)[0];
+  if(h){const s=strands.find(s=>s.mesh===h.object);return s?s.i:-1}
+  return -1;
+}
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(moved>7)return;const i=pick(e);if(i>=0)open(i);else close()});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||down)return;const i=pick(e);hov=i;renderer.domElement.style.cursor=i>=0?'pointer':'grab'});
+renderer.domElement.addEventListener('pointerleave',()=>{hov=-1});
+$('spin').addEventListener('click',()=>{auto=!auto;controls.autoRotate=auto&&sel<0;$('spin').setAttribute('aria-pressed',auto);$('spin').textContent=auto?'Pause':'Drej'});
+$('spin').setAttribute('aria-pressed',auto);$('spin').textContent=auto?'Pause':'Drej';$('spin').setAttribute('aria-label','Automatisk rotation');
+
+/* load model with progress */
+const ld=$('loading');
+new Promise((res,rej)=>{if(window.SIA_GLB)return res();ld.textContent='Henter 3D-model (ca. 6 MB) …';const sc=document.createElement('script');sc.src='model.js';sc.onload=res;sc.onerror=()=>rej(new Error('model.js kunne ikke indlæses'));document.head.append(sc)}).then(()=>{
+  const bin=atob(window.SIA_GLB),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);window.SIA_GLB=null;
+  new THREE.GLTFLoader().parse(buf.buffer,'',g=>{
+    const root=g.scene;let bust=null;
+    root.traverse(o=>{if(o.isMesh){if(o.name.includes('Holographic')||(!bust&&o.geometry.attributes.position.count>20000))bust=o;
+      const m=o.material;if(m&&m.emissive){m.emissiveIntensity=.62;m.transparent=true;m.opacity=.78;if(m.color)m.color.multiplyScalar(.55)}}});
+    scene.add(root);
+    if(bust){const r=new THREE.Mesh(bust.geometry,rimMat);r.scale.setScalar(1.004);bust.add(r);rootsPool=pickRoots(bust)}
+    ld.hidden=true;layout();
+  },err=>{ld.textContent='Kunne ikke læse 3D-modellen.'});
+}).catch(e=>{ld.textContent='Kunne ikke hente 3D-modellen ('+e.message+').'});
+
+resize();requestAnimationFrame(loop);
+
+/* ---------- UI ---------- */
+let stF=null,qStr='',tab=innerWidth<960?'head':'list';
+const anyF=()=>focusG>=0||!!stF||!!qStr;
+const matchF=(p,gi)=>(focusG<0||gi===focusG)&&(!stF||p.status===stF)&&(!qStr||(p.navn+' '+(p.note||'')+' '+(p.naeste||'')+' '+(p.gruppe||'')).toLowerCase().includes(qStr));
+const gOf=p=>Math.max(0,GS.findIndex(g=>g.navn===(p.gruppe||'Uden gruppe')));
+function visible(){return flat.map((p,i)=>({p,i})).filter(o=>matchF(o.p,gOf(o.p)))}
+function setTab(t){
+  if(innerWidth>=960&&t==='head')t='list';
+  tab=t;document.querySelector('.app').dataset.tab=t;
+  for(const b of document.querySelectorAll('#tabs button'))b.toggleAttribute('aria-current',b.dataset.t===t),b.dataset.t===t&&b.setAttribute('aria-current','page');
+  for(const [id,k] of [['p-list','list'],['p-next','next'],['p-data','data']])$(id).hidden=k!==t;
+  if(t!=='head'&&innerWidth<960)close();
+}
+function renderUI(){
+  const cnt={};flat.forEach(p=>cnt[p.status]=(cnt[p.status]||0)+1);
+  $('counts').innerHTML=ORDER.filter(s=>cnt[s]).map(s=>`<button type="button" class="fb ${esc(cls(s))}" data-s="${esc(s)}" aria-pressed="${stF===s}"><b>${cnt[s]}</b> ${esc(s.toLowerCase())}</button>`).join('');
+  $('legend').innerHTML=GS.map((g,gi)=>`<button class="lg" type="button" data-g="${gi}" aria-pressed="${focusG===gi}" style="color:${COLS[gi%8]}"><span class="dot"></span><span style="color:var(--ink)">${esc(g.kort)}</span><span class="n">${g.ps.length}</span></button>`).join('');
+  let k=0,shown=0;
+  $('list').innerHTML=GS.map((g,gi)=>{
+    const rows=g.ps.map(p=>{const i=k++;if(!matchF(p,gi))return '';shown++;return `<li><button type="button" data-i="${i}">
+    <span class="nm">${esc(p.navn)}</span><span class="chip ${esc(cls(p.status))}">${esc(p.status)}</span>
+    <span class="nx">${esc(p.naeste||p.note||'Intet næste skridt endnu')}</span></button></li>`}).join('');
+    return rows?`<li class="grp"><h3 class="gh"><span class="dot" style="color:${COLS[gi%8]}"></span>${esc(g.navn)}</h3><ul class="list">${rows}</ul></li>`:'';
+  }).join('')||`<li class="empty-note">${flat.length?'Ingen tråde passer til filteret.':'Ingen tråde i data. Indsæt SIA.md under Data.'}</li>`;
+  $('listcount').textContent=anyF()?`${shown} af ${flat.length}`:`${flat.length}`;
+  const act=flat.map((p,i)=>({p,i})).filter(o=>['Aktiv','Løbende','Venter'].includes(o.p.status)&&matchF(o.p,gOf(o.p)));
+  act.sort((a,b)=>(b.p.naeste?1:0)-(a.p.naeste?1:0));
+  $('nextcount').textContent=`${act.filter(o=>o.p.naeste).length} af ${act.length} aktive har et næste skridt`;
+  $('nextlist').innerHTML=act.map(({p,i})=>`<li class="${p.naeste?'':'empty'}"><button type="button" data-i="${i}"><span class="dot" style="color:${COLS[gOf(p)%8]}"></span><span class="nm">${esc(p.navn)}</span><span class="ns">${esc(p.naeste||'Mangler næste skridt')}</span><span class="gp">${esc(p.gruppe||'')}${p.opdateret?' · senest aktiv '+esc(p.opdateret):''}</span></button></li>`).join('')||'<li class="empty-note">Ingen aktive tråde i filteret.</li>';
+  $('srcnote').textContent=(custom?'Dine indsatte data. ':'')+(data.kilde||'');
+}
+function open(i){
+  const p=flat[i];if(!p)return;sel=i;
+  $('sh-name').textContent=p.navn;
+  const m=$('sh-meta');m.innerHTML='';
+  const add=(t,c,st)=>{const r=document.createElement('span');if(c)r.className=c;if(st)r.style.color=st;r.textContent=t;m.append(r)};
+  add(p.status,'chip '+cls(p.status));
+  if(p.gruppe)add(p.gruppe,'',COLS[gOf(p)%8]);
+  if(p.rolle)add('Rolle: '+p.rolle);
+  if(p.opdateret)add('Senest aktiv '+p.opdateret);
+  $('sh-next').textContent=p.naeste||'Intet næste skridt endnu. Skriv det i SIA.md.';
+  const x=$('sh-extra');x.innerHTML='';
+  if(p.note){const a=document.createElement('p');a.className='lab';a.textContent='Om';const b=document.createElement('p');b.textContent=p.note;x.append(a,b)}
+  $('sheet').classList.add('open');controls.autoRotate=false;
+}
+function close(){sel=-1;$('sheet').classList.remove('open');controls.autoRotate=auto;}
+function step(d){const v=visible();if(!v.length)return;let k=v.findIndex(o=>o.i===sel);k=(k+d+v.length)%v.length;open(v[k].i);flyTo(v[k].i)}
+function fromList(e){const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;if(innerWidth<960)setTab('head');open(i);flyTo(i)}
+$('list').addEventListener('click',fromList);
+$('nextlist').addEventListener('click',fromList);
+$('legend').addEventListener('click',e=>{const b=e.target.closest('button[data-g]');if(!b)return;const g=+b.dataset.g;focusG=focusG===g?-1:g;close();renderUI();if(focusG>=0){const s=strands.find(s=>s.g===focusG);if(s)flyTo(s.i)}});
+$('counts').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;stF=stF===b.dataset.s?null:b.dataset.s;close();renderUI()});
+$('q').addEventListener('input',e=>{qStr=e.target.value.trim().toLowerCase();renderUI()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)setTab(b.dataset.t)});
+$('close').addEventListener('click',close);
+$('prev').addEventListener('click',()=>step(-1));
+$('nxt').addEventListener('click',()=>step(1));
+$('look').addEventListener('click',()=>{if(sel>=0)flyTo(sel)});
+{let sx=null;const sh=$('sheet');sh.addEventListener('pointerdown',e=>{sx=e.clientX});sh.addEventListener('pointerup',e=>{if(sx===null)return;const d=e.clientX-sx;sx=null;if(Math.abs(d)>70)step(d<0?1:-1)})}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(sel>=0&&!e.target.closest('input,textarea')){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
+addEventListener('resize',()=>{if(innerWidth>=960&&tab==='head')setTab('list')});
+$('save').addEventListener('click',()=>{
+  const t=$('ta').value.trim(),msg=$('msg');
+  if(!t){msg.textContent='Feltet er tomt.';return}
+  let d;
+  try{d=t.startsWith('{')?JSON.parse(t):parseMd(t)}catch(e){msg.textContent='Kunne ikke læse JSON: '+e.message;return}
+  if(!Array.isArray(d.projekter)||!d.projekter.length){msg.textContent='Fandt ingen projekter. Tjek at tabellerne har rækker.';return}
+  d.projekter.forEach(p=>p.status=normStatus(p.status));
+  data=d;custom=true;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}
+  close();focusG=-1;stF=null;layout();msg.textContent=`Viser ${d.projekter.length} tråde.`;
+});
+$('reset').addEventListener('click',()=>{data=base;custom=false;try{localStorage.removeItem(KEY)}catch(e){}close();focusG=-1;stF=null;layout();$('msg').textContent='Data fra SIA.md vist igen.'});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(data,null,2));$('msg').textContent='Kopieret.'}catch(e){$('ta').value=JSON.stringify(data,null,2);$('msg').textContent='Kunne ikke kopiere. JSON er sat ind i feltet.'}});
+setTab(tab);
+layout();
+}
+</script>
+</body>
+</html>
